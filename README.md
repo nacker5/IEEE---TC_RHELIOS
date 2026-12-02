@@ -24,3 +24,23 @@ rhelios-hydro-resilience/
     ├── run_baselines.py        # Baseline PINN and standard OGD model comparisons
     ├── run_ablation.py         # Ablation study variants (No alpha, Static learning rate)
     └── run_statistical_tests.py# Bootstrap confidence intervals and signed-rank validation
+
+
+    # RHELIOS: Attack-Resilient Online Hydrological Optimization Framework
+[![Python 3.8+](https://img.shields.io/badge/python-3.8%2B-blue.svg)](https://www.python.org/downloads/)
+
+Official repository accompanying the research paper: **"Theoretical Synthesis: Cyber-Physical Resilience and Adversarial Dynamics in Hydrological Networks"**.
+
+## Overview
+RHELIOS integrates online convex optimization (OCO), rolling-window stationarization, and cyber-physical threat modeling to provide provable dynamic regret guarantees ($\mathcal{O}\left(\sqrt{T(1 + \mathcal{V}_T)}\right)$) for open-channel river network control under malicious sensor tampering and non-stationary environmental drift.
+
+## Repository Structure
+- `main.py`: Main execution script for simulation, ablation studies, and evaluation.
+- `rhelios/`: Core modular package (`normalization.py`, `adversary.py`, `optimization.py`, `hydraulics.py`, `evaluation.py`).
+- `experiments/`: Specialized evaluation scripts for statistical testing and baseline comparisons.
+
+## Installation & Usage
+1. Clone the repository:
+   ```bash
+   git clone [https://github.com/anonymous-author/rhelios-hydro-resilience.git](https://github.com/anonymous-author/rhelios-hydro-resilience.git)
+   cd rhelios-hydro-resilience
