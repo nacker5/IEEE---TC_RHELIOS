@@ -1,0 +1,27 @@
+---
+
+### 2. Core Package Files (`rhelios/`)
+
+#### `rhelios/__init__.py`
+```python
+"""
+RHELIOS Package Initializer
+Exposes core modules for normalization, adversarial simulation, optimization, 
+hydraulic constraints, and statistical evaluation.
+"""
+
+from .normalization import RollingWindowNormalizer
+from .adversary import CyberPhysicalAdversary
+from .optimization import RHELIOSLearner
+from .hydraulics import HydraulicRoutingSimulator, EuclideanFeasibilityProjector
+from .evaluation import StatisticalEvaluator
+
+__version__ = "1.0.0"
+__all__ = [
+    "RollingWindowNormalizer",
+    "CyberPhysicalAdversary",
+    "RHELIOSLearner",
+    "HydraulicRoutingSimulator",
+    "EuclideanFeasibilityProjector",
+    "StatisticalEvaluator"
+]
