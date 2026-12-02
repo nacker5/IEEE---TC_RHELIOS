@@ -42,5 +42,5 @@ RHELIOS integrates online convex optimization (OCO), rolling-window stationariza
 ## Installation & Usage
 1. Clone the repository:
    ```bash
-   git clone [https://github.com/anonymous-author/rhelios-hydro-resilience.git](https://github.com/anonymous-author/rhelios-hydro-resilience.git)
+   git clone [https://github.com/nacker5/IEEE-Transactions-on-Cybernetics_RHELIOS.git](https://github.com/nacker5/IEEE-Transactions-on-Cybernetics_RHELIOS.git)
    cd rhelios-hydro-resilience
