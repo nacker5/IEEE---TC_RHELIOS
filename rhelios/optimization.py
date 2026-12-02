@@ -1,13 +1,19 @@
 """
 RHELIOS: Online Optimization and Mirror Descent Core
+Implements Online Mirror Descent (OMD), Adaptive-Step-Regulator, momentum, 
+and quadratic switching-cost regularization.
 """
 
 import numpy as np
 from typing import Tuple
+import logging
+
+logger = logging.getLogger("RHELIOS-Optimizer")
+
 
 class RHELIOSLearner:
     """
-    Implements Online Mirror Descent with Adaptive-Step-Regulator and switching costs.
+    Core algorithmic optimization engine for robust hydrological control.
     """
     def __init__(
         self, 
@@ -22,22 +28,27 @@ class RHELIOSLearner:
         self.bounds = constraint_bounds
         self.w_prev = 0.0
         self.w_curr = 0.0
+        logger.info(f"Initialized RHELIOSLearner [eta_0={eta_0}, alpha={alpha}, beta={beta}, bounds={constraint_bounds}]")
 
     def reset(self) -> None:
+        """Resets internal learner state memory."""
         self.w_prev = 0.0
         self.w_curr = 0.0
 
     def step(self, tilde_g_t: float, gradient_variance: float) -> float:
-        # Adaptive step-size scaling based on gradient variance
+        """
+        Performs a single online mirror descent update step with adaptive step-size scaling.
+        """
+        # 1. Compute dynamic learning rate via Adaptive-Step-Regulator
         eta_t = self.eta_0 / np.sqrt(1.0 + self.beta * gradient_variance)
 
-        # OMD update with momentum and quadratic switching-cost regularization
+        # 2. Compute OMD update with momentum and switching cost regularization penalty
         z_next = self.w_curr - eta_t * (tilde_g_t + 2.0 * self.alpha * (self.w_curr - self.w_prev))
 
-        # Euclidean feasibility projection onto hydraulic constraint manifold K
+        # 3. Euclidean feasibility projection onto hydraulic capacity constraint set K
         w_next = np.clip(z_next, self.bounds[0], self.bounds[1])
 
-        # State memory advance
+        # 4. Advance state memory buffer
         self.w_prev = self.w_curr
         self.w_curr = float(w_next)
 
