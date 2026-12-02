@@ -1,16 +1,16 @@
 #!/usr/bin/env python3
 """
-RHELIOS: Attack-Resilient Online Hydrological Optimization Framework
-Main Orchestration and Evaluation Script
+RHELIOS: Attack-Resilient Online --------
 
 Author: Research Team
-License: MIT
 Description: 
-    This script implements the end-to-end experimental testbed for RHELIOS,
-    incorporating rolling-window Z-score normalization, cyber-physical adversarial 
-    telemetry corruption (drift and spoofing), online mirror descent (OMD) with 
-    adaptive step-size regulation, switching-cost regularization, hydraulic feasibility 
-    projections, and statistical significance validation (Wilcoxon & Bootstrap CIs).
+    This script incorporates:
+      1. Robust rolling-window Z-score normalization for non-stationary telemetry.
+      2. Cyber-physical adversarial telemetry corruption (drift, spoofing, stealth).
+      3. Online Mirror Descent (OMD) with Adaptive-Step-Regulator and momentum.
+      4. Quadratic switching-cost regularization and Euclidean hydraulic projection.
+      5. Comprehensive performance evaluation (RMSE, MaxAE, Cumulative Regret).
+      6. Rigorous statistical significance testing (Wilcoxon signed-rank & bootstrap CIs).
 """
 
 import os
@@ -18,17 +18,23 @@ import sys
 import logging
 import argparse
 import numpy as np
+from scipy import stats
 from typing import Tuple, Dict, List, Any
 
-# Configure logging format for scientific auditability
+# =====================================================================
+# LOGGING CONFIGURATION
+# =====================================================================
 logging.basicConfig(
     level=logging.INFO,
     format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
     handlers=[logging.StreamHandler(sys.stdout)]
 )
-logger = logging.getLogger("RHELIOS-Core")
+logger = logging.getLogger("RHELIOS-ComprehensiveRunner")
 
 
+# =====================================================================
+# 1. ROLLING-WINDOW NORMALIZATION MODULE
+# =====================================================================
 class RollingWindowNormalizer:
     """
     Robust rolling-window Z-score normalization module designed to eliminate 
@@ -42,6 +48,7 @@ class RollingWindowNormalizer:
         logger.debug(f"Initialized RollingWindowNormalizer with window_size={window_size}, epsilon={epsilon}")
 
     def reset(self) -> None:
+        """Clears the internal sliding window buffer."""
         self.buffer.clear()
 
     def update_and_transform(self, x_t: float) -> Tuple[float, float, float]:
@@ -49,7 +56,7 @@ class RollingWindowNormalizer:
         Updates the sliding buffer with current observation x_t, computes rolling 
         mean (mu_t) and standard deviation (sigma_t), and returns the normalized value.
         """
-        self.buffer.append(x_t)
+        self.buffer.append(float(x_t))
         if len(self.buffer) > self.window_size:
             self.buffer.pop(0)
         
@@ -58,9 +65,12 @@ class RollingWindowNormalizer:
         sigma_t = np.sqrt(np.mean((window - mu_t) ** 2) + self.epsilon)
         
         tilde_xt = (x_t - mu_t) / sigma_t
-        return tilde_xt, float(mu_t), float(sigma_t)
+        return float(tilde_xt), float(mu_t), float(sigma_t)
 
 
+# =====================================================================
+# 2. CYBER-PHYSICAL ADVERSARIAL TELEMETRY SIMULATOR
+# =====================================================================
 class CyberPhysicalAdversary:
     """
     Simulates advanced cyber-physical threats including low-and-slow bias drift,
@@ -74,6 +84,7 @@ class CyberPhysicalAdversary:
         logger.info(f"Initialized CyberPhysicalAdversary [Type: {attack_type}, Budget: {corruption_budget}]")
 
     def reset(self) -> None:
+        """Resets accumulated adversarial corruption tracking."""
         self.accumulated_corruption = 0.0
 
     def inject_corruption(self, x_t: float, step: int) -> Tuple[float, float]:
@@ -81,7 +92,7 @@ class CyberPhysicalAdversary:
         Applies adversarial perturbation psi_t subject to cumulative budget constraints.
         """
         if self.accumulated_corruption >= self.budget:
-            return x_t, 0.0
+            return float(x_t), 0.0
 
         psi_t = 0.0
         if self.attack_type == "drift":
@@ -90,6 +101,8 @@ class CyberPhysicalAdversary:
             psi_t = 1.5
         elif self.attack_type == "mixed":
             psi_t = 0.015 * np.cos(step / 8.0) + (1.2 if step % 60 == 0 else 0.0)
+        elif self.attack_type == "stealth":
+            psi_t = 0.005 * np.exp(-((step % 200 - 100) ** 2) / 1000.0)
 
         # Enforce strict cumulative operational budget
         if abs(self.accumulated_corruption + psi_t) <= self.budget:
@@ -101,6 +114,9 @@ class CyberPhysicalAdversary:
         return float(corrupted_signal), float(psi_t)
 
 
+# =====================================================================
+# 3. ONLINE MIRROR DESCENT OPTIMIZATION ENGINE
+# =====================================================================
 class RHELIOSLearner:
     """
     Core online optimization engine implementing Online Mirror Descent (OMD),
@@ -123,6 +139,7 @@ class RHELIOSLearner:
         logger.info(f"Initialized RHELIOSLearner [eta_0={eta_0}, alpha={alpha}, beta={beta}, bounds={constraint_bounds}]")
 
     def reset(self) -> None:
+        """Resets internal learner state memory."""
         self.w_prev = 0.0
         self.w_curr = 0.0
 
@@ -146,6 +163,47 @@ class RHELIOSLearner:
         return self.w_curr
 
 
+# =====================================================================
+# 4. STATISTICAL EVALUATION & METRICS MODULE
+# =====================================================================
+class StatisticalEvaluator:
+    """
+    Computes rigorous error metrics, non-parametric Wilcoxon hypothesis tests, 
+    and bootstrap confidence intervals for scientific validation.
+    """
+    @staticmethod
+    def compute_metrics(predictions: np.ndarray, ground_truth: np.ndarray) -> Dict[str, float]:
+        errors = predictions - ground_truth
+        rmse = np.sqrt(np.mean(errors ** 2))
+        max_ae = np.max(np.abs(errors))
+        mae = np.mean(np.abs(errors))
+        return {
+            "rmse": float(rmse),
+            "max_ae": float(max_ae),
+            "mae": float(mae)
+        }
+
+    @staticmethod
+    def wilcoxon_signed_rank_test(model_errors: np.ndarray, baseline_errors: np.ndarray) -> Tuple[float, float]:
+        stat, p_value = stats.wilcoxon(model_errors, baseline_errors)
+        return float(stat), float(p_value)
+
+    @staticmethod
+    def bootstrap_confidence_interval(data: np.ndarray, num_resamples: int = 5000, alpha: float = 0.05) -> Tuple[float, float]:
+        n = len(data)
+        resampled_means = np.zeros(num_resamples)
+        rng = np.random.default_rng(42)
+        for i in range(num_resamples):
+            sample = rng.choice(data, size=n, replace=True)
+            resampled_means[i] = np.mean(sample)
+        ci_lower = np.percentile(resampled_means, 100.0 * (alpha / 2.0))
+        ci_upper = np.percentile(resampled_means, 100.0 * (1.0 - alpha / 2.0))
+        return float(ci_lower), float(ci_upper)
+
+
+# =====================================================================
+# 5. EXPERIMENT RUNNER & ORCHESTRATOR
+# =====================================================================
 class HydrologicalExperimentRunner:
     """
     Orchestrates experiment execution across datasets, ablation configurations,
@@ -178,8 +236,7 @@ class HydrologicalExperimentRunner:
         t = np.arange(self.steps, dtype=np.float64)
         base_flow = 2000.0 + 600.0 * np.sin(2.0 * np.pi * t / 365.0)
         stochastic_noise = 120.0 * np.random.randn(self.steps)
-        # Inject periodic sharp discharge surge peaks
-        surges = np.zeros_if_not_nan(self.steps)
+        surges = np.zeros(self.steps, dtype=np.float64)
         for surge_idx in [200, 450, 750]:
             if surge_idx < self.steps:
                 surges[surge_idx:surge_idx+15] += 1100.0 * np.sin(np.linspace(0, np.pi, 15))
@@ -229,15 +286,14 @@ class HydrologicalExperimentRunner:
         predictions_arr = np.array(predictions)
         errors_arr = np.array(errors)
         
-        rmse = np.sqrt(np.mean(errors_arr ** 2))
-        max_ae = np.max(errors_arr)
-        cumulative_regret = np.sum(regrets)
+        metrics = StatisticalEvaluator.compute_metrics(predictions_arr, stream)
+        cumulative_regret = float(np.sum(regrets))
 
         return {
-            "rmse": float(rmse),
-            "max_ae": float(max_ae),
-            "cumulative_regret": float(cumulative_regret),
-            "predictions": predictions_arr
+            "rmse": metrics["rmse"],
+            "max_ae": metrics["max_ae"],
+            "cumulative_regret": cumulative_regret,
+            "errors": errors_arr
         }
 
     def execute_evaluation_suite(self) -> None:
@@ -250,30 +306,40 @@ class HydrologicalExperimentRunner:
 
         # 1. Full Model Execution
         logger.info("Running Full RHELIOS Model...")
-        full_results = self.run_single_experiment(alpha_override=0.1, static_eta=False)
-        logger.info(f" -> Full Model Results | RMSE: {full_results['rmse']:.2f}, MaxAE: {full_results['max_ae']:.2f}, Regret: {full_results['cumulative_regret']:.2f}")
+        full_res = self.run_single_experiment(alpha_override=0.1, static_eta=False)
+        logger.info(f" -> Full Model Results | RMSE: {full_res['rmse']:.2f}, MaxAE: {full_res['max_ae']:.2f}, Regret: {full_res['cumulative_regret']:.2f}")
 
         # 2. Variant A (No Switching Cost Regularization: alpha = 0)
         logger.info("Running Variant A (No Switching Cost, alpha=0)...")
-        var_a_results = self.run_single_experiment(alpha_override=0.0, static_eta=False)
-        logger.info(f" -> Variant A Results  | RMSE: {var_a_results['rmse']:.2f}, MaxAE: {var_a_results['max_ae']:.2f}, Regret: {var_a_results['cumulative_regret']:.2f}")
+        var_a_res = self.run_single_experiment(alpha_override=0.0, static_eta=False)
+        logger.info(f" -> Variant A Results  | RMSE: {var_a_res['rmse']:.2f}, MaxAE: {var_a_res['max_ae']:.2f}, Regret: {var_a_res['cumulative_regret']:.2f}")
 
         # 3. Variant B (Static Learning Rate & No Momentum)
         logger.info("Running Variant B (Static Learning Rate)...")
-        var_b_results = self.run_single_experiment(alpha_override=0.1, static_eta=True)
-        logger.info(f" -> Variant B Results  | RMSE: {var_b_results['rmse']:.2f}, MaxAE: {var_b_results['max_ae']:.2f}, Regret: {var_b_results['cumulative_regret']:.2f}")
+        var_b_res = self.run_single_experiment(alpha_override=0.1, static_eta=True)
+        logger.info(f" -> Variant B Results  | RMSE: {var_b_res['rmse']:.2f}, MaxAE: {var_b_res['max_ae']:.2f}, Regret: {var_b_res['cumulative_regret']:.2f}")
+
+        # 4. Statistical Validation (Wilcoxon Test & Bootstrap CI)
+        logger.info("Executing Statistical Hypothesis Validation...")
+        stat, p_val = StatisticalEvaluator.wilcoxon_signed_rank_test(full_res["errors"], var_b_res["errors"])
+        ci_lower, ci_upper = StatisticalEvaluator.bootstrap_confidence_interval(full_res["errors"])
+        logger.info(f" -> Wilcoxon Test Statistic: {stat:.4f}, p-value: {p_val:.5f}")
+        logger.info(f" -> RHELIOS 95% Bootstrap CI: [{ci_lower:.2f}, {ci_upper:.2f}]")
 
         logger.info("==================================================")
         logger.info("EVALUATION SUITE COMPLETED SUCCESSFULLY.")
         logger.info("==================================================")
 
 
+# =====================================================================
+# SCRIPT ENTRYPOINT
+# =====================================================================
 def parse_arguments() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="RHELIOS Hydrological Optimization Simulator")
     parser.add_argument("--steps", type=int, default=1000, help="Number of discrete time steps to simulate.")
     parser.add_argument("--window-size", type=int, default=50, help="Sliding window size for normalization.")
     parser.add_argument("--budget", type=float, default=5.0, help="Adversarial corruption budget.")
-    parser.add_argument("--attack", type=str, default="drift", choices=["drift", "spoofing", "mixed"], help="Adversary attack type.")
+    parser.add_argument("--attack", type=str, default="drift", choices=["drift", "spoofing", "mixed", "stealth"], help="Adversary attack type.")
     parser.add_argument("--seed", type=int, default=42, help="Random seed for reproducibility.")
     return parser.parse_args()
 
